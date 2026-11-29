@@ -1,3 +1,4 @@
+import { localBinding } from './local-db.mjs';
 import { createServer } from 'node:http';
 import { mkdir, readFile, stat } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
@@ -9,29 +10,23 @@ if (built.status !== 0) process.exit(1);
 await mkdir(new URL('.local/', root), { recursive: true });
 const sqlite = new DatabaseSync(new URL('.local/agentguard.sqlite', root));
 sqlite.exec('PRAGMA foreign_keys = ON');
-if (!sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'requests'").get()) {
-  sqlite.exec(await readFile(new URL('drizzle/0000_agentguard.sql', root), 'utf8'));
+const journal = JSON.parse(await readFile(new URL('drizzle/meta/_journal.json', root), 'utf8'));
+const applied = sqlite.prepare('PRAGMA user_version').get().user_version;
+// Pre-journal previews already have the original schema at user_version 0.
+const legacy = sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'requests'").get();
+for (const entry of journal.entries.slice(applied || (legacy ? 1 : 0))) {
+  const migration = await readFile(new URL('drizzle/' + entry.tag + '.sql', root), 'utf8');
+  sqlite.exec('BEGIN IMMEDIATE');
+  try {
+    sqlite.exec(migration);
+    sqlite.exec('PRAGMA user_version = ' + (entry.idx + 1));
+    sqlite.exec('COMMIT');
+  } catch (error) {
+    sqlite.exec('ROLLBACK');
+    throw error;
+  }
 }
-function statement(sql, values = []) {
-  return {
-    bind(...args) { return statement(sql, args); },
-    async all() { return { results: sqlite.prepare(sql).all(...values) }; },
-    async first() { return sqlite.prepare(sql).get(...values) || null; },
-    async run() { return sqlite.prepare(sql).run(...values); },
-  };
-}
-const DB = {
-  prepare: sql => statement(sql),
-  async batch(statements) {
-    sqlite.exec('BEGIN IMMEDIATE');
-    try {
-      const results = [];
-      for (const item of statements) results.push(await item.all());
-      sqlite.exec('COMMIT');
-      return results;
-    } catch (error) { sqlite.exec('ROLLBACK'); throw error; }
-  },
-};
+const DB = localBinding(sqlite);
 const port = Number(process.env.PORT || 8787);
 const server = createServer(async (incoming, outgoing) => {
   try {

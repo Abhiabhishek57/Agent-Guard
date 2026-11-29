@@ -29,13 +29,24 @@ async function bodyJSON(request) {
   for (const part of parts) { bytes.set(part, offset); offset += part.byteLength; }
   try { return JSON.parse(new TextDecoder().decode(bytes)); } catch { apiFail('Enter valid JSON.'); }
 }
-async function eventsFor(env, owner) {
-  const rows = await env.DB.prepare('SELECT id, request_id, action, status, created_at FROM audit_events WHERE owner_id = ? ORDER BY created_at DESC LIMIT 500').bind(owner).all();
-  return rows.results || [];
+function recentEvents(db, owner) {
+  return db.prepare('SELECT id, request_id, action, status, created_at FROM audit_events WHERE owner_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 500').bind(owner);
 }
-async function requestsFor(env, owner) {
-  const rows = await env.DB.prepare('SELECT * FROM requests WHERE owner_id = ? ORDER BY created_at DESC LIMIT 250').bind(owner).all();
-  return (rows.results || []).map(rowToRequest);
+function recentRequests(db, owner) {
+  return db.prepare('SELECT * FROM requests WHERE owner_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 250').bind(owner);
+}
+const approvalPageSize = 50;
+function pendingQuery(db, owner, after) {
+  const sql = "SELECT * FROM requests WHERE owner_id = ? AND status = 'PENDING_APPROVAL'";
+  const order = ' ORDER BY created_at, id LIMIT ?';
+  if (after === null) return db.prepare(sql + order).bind(owner, approvalPageSize + 1);
+  // A cursor remains usable after its request has been approved or rejected.
+  const cursor = ' AND (created_at, id) > (SELECT created_at, id FROM requests WHERE owner_id = ? AND id = ?)';
+  return db.prepare(sql + cursor + order).bind(owner, owner, after, approvalPageSize + 1);
+}
+function approvalPage(rows) {
+  const requests = rows.slice(0, approvalPageSize).map(rowToRequest);
+  return { requests, next: rows.length > approvalPageSize ? requests.at(-1).id : null };
 }
 async function api(request, env, url) {
   const owner = request.headers.get('oai-authenticated-user-id') || (env.LOCAL_DEV === 'true' ? 'local-preview' : null);
@@ -45,10 +56,23 @@ async function api(request, env, url) {
     if (request.headers.get('origin') !== url.origin) apiFail('This action must come from the AgentGuard site.', 403);
   }
   if (request.method === 'GET' && url.pathname === '/api/state') {
-    return json({ mode: 'sandbox', storage: 'D1', policy, requests: await requestsFor(env, owner) });
+    const [recent, pending, count] = await env.DB.batch([
+      recentRequests(env.DB, owner),
+      pendingQuery(env.DB, owner, null),
+      env.DB.prepare("SELECT count(*) AS total FROM requests WHERE owner_id = ? AND status = 'PENDING_APPROVAL'").bind(owner),
+    ]);
+    return json({ mode: 'sandbox', storage: 'D1', policy, requests: recent.results.map(rowToRequest),
+      approvals: { ...approvalPage(pending.results), total: count.results[0].total } });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/approvals') {
+    const after = url.searchParams.get('after');
+    if (after !== null && !/^[0-9a-f-]{36}$/.test(after)) apiFail('Invalid approval cursor.');
+    const rows = await pendingQuery(env.DB, owner, after).all();
+    return json(approvalPage(rows.results));
   }
   if (request.method === 'GET' && url.pathname === '/api/export') {
-    return json({ application: 'AgentGuard', mode: 'sandbox', exported_at: new Date().toISOString(), requests: await requestsFor(env, owner), events: await eventsFor(env, owner), limits: { requests: 250, events: 500 } }, 200, { 'content-disposition': 'attachment; filename="agentguard-audit.json"' });
+    const [recent, events] = await env.DB.batch([recentRequests(env.DB, owner), recentEvents(env.DB, owner)]);
+    return json({ application: 'AgentGuard', mode: 'sandbox', exported_at: new Date().toISOString(), requests: recent.results.map(rowToRequest), events: events.results, limits: { requests: 250, events: 500 } }, 200, { 'content-disposition': 'attachment; filename="agentguard-audit.json"' });
   }
   if (request.method === 'POST' && url.pathname === '/api/evaluate') {
     const input = await bodyJSON(request);

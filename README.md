@@ -43,6 +43,7 @@ npm run dev
 Open `http://127.0.0.1:8787`. Local mode uses a local identity and an ignored SQLite database in `.local/`; it binds to loopback only. The hosted version uses Sites identity headers and owner-private access, with D1 records scoped to the signed-in user.
 
 ```sh
+npm test
 npm run build
 node scripts/validate-artifact.mjs
 ```
@@ -60,7 +61,8 @@ Build output is `dist/server/index.js`. The build embeds `ui.html` and the polic
 
 ## API
 
-- `GET /api/state`: latest 250 requests and current rules.
+- `GET /api/state`: latest 250 requests, current rules, the total pending count and the first page of approvals.
+- `GET /api/approvals`: up to 50 pending requests, oldest first. Pass the returned `next` ID as `?after=<id>` for the next page. A null cursor marks the final page.
 - `POST /api/evaluate`: evaluate `{ "tool": "list_files", "arguments": { "path": "/workspace" } }`.
 - `POST /api/requests/:id/approve`: approve a pending request.
 - `POST /api/requests/:id/reject`: reject a pending request.
@@ -72,4 +74,4 @@ Action endpoints accept an empty JSON object and do not accept changed tool argu
 
 ## Deferred work
 
-Formal tests, broader security review, real agent/MCP integration, external tool connectors and AI-provider integration are not included. There are no benchmark, coverage or production-readiness claims. The dashboard counts reflect the latest 250 loaded requests.
+Broader security review, real agent/MCP integration, external tool connectors and AI-provider integration are not included. There are no benchmark, coverage or production-readiness claims. The approvals queue and pending count cover all pending requests for the signed-in owner. The other dashboard counts reflect the latest 250 loaded requests.
