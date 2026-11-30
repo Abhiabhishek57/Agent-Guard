@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "AgentGuard",
+  "version": "0.1.0",
+  "description": "Review selected agent tool requests and approve sandbox actions in your browser.",
+  "permissions": ["contextMenus", "storage"],
+  "background": {"service_worker": "background.js", "type": "module"},
+  "action": {"default_title": "Open AgentGuard", "default_popup": "review.html"}
+}

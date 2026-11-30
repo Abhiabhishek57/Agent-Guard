@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgentGuard</title><link rel="stylesheet" href="review.css"></head>
+<body><main><header><h1>AgentGuard</h1><span>Local sandbox</span></header>
+<p>Select a JSON tool request on a page and right-click to review it, or enter one below.</p>
+<form><label for="payload">Tool request</label><textarea id="payload" rows="5" spellcheck="false">{"tool":"list_files","arguments":{"path":"/workspace"}}</textarea><button>Evaluate request</button></form>
+<p role="alert" id="error"></p><h2>Request history</h2><div id="history"></div>
+</main><script type="module" src="review.js"></script></body></html>

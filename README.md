@@ -3,6 +3,18 @@
 A working prototype for evaluating AI agent tool requests before sandbox execution.
 
 
+## Install the browser extension
+
+Download and extract the [repository ZIP](https://github.com/Abhiabhishek57/Agent-Guard/archive/refs/heads/main.zip), or use your Git checkout. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge, enable **Developer mode**, choose **Load unpacked**, and select the **extension** folder containing `manifest.json`.
+
+Open AgentGuard from the extensions menu and click **Evaluate request** to try the sample. You can also highlight a complete JSON tool request on a webpage, right-click, and choose **Review tool request in AgentGuard**. To try approval, use:
+
+```json
+{"tool":"send_email","arguments":{"to":"reviewer@example.com","subject":"Sample","body":"Hello"}}
+```
+
+The extension evaluates submitted requests offline using the same policy as the Worker. Decisions and sanitized history stay in the browser profile. Approval enables a separate simulated execution. Actions performed independently by websites or agents are outside its scope.
+
 ## Current implementation
 
 This version implements deterministic policy decisions on the server, an approval queue, sandbox tool execution, and persistent request/audit records. The web console includes a request editor, sample scenarios, decision explanations, searchable activity, and JSON export.
@@ -53,7 +65,7 @@ Build output is `dist/server/index.js`. The build embeds `ui.html` and the polic
 ## Source layout
 
 - `ui.html`: responsive console and client interactions.
-- `worker/policy.js`: validation, rules and sandbox fixtures.
+- `extension/policy.js`: shared validation, rules and sandbox fixtures.
 - `worker/index.js`: HTTP API, ownership checks and state transitions.
 - `drizzle/`: database schema migration and journal.
 - `scripts/build.mjs`: dependency-free Worker build.
