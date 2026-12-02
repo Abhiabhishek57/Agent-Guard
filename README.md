@@ -1,7 +1,8 @@
 # AgentGuard
 
-A working prototype for evaluating AI agent tool requests before sandbox execution.
+A JavaScript policy gate that evaluates submitted AI agent tool requests before sandbox execution. It supports deterministic allow, block, and human-approval decisions and records the resulting activity for review.
 
+Run `npm run dev` with Node.js 22.13 or newer and open `http://127.0.0.1:8787` for the local demo. The [interview walkthrough](docs/interview-guide.md) covers the three policy outcomes, audit evidence, architecture questions, and verification results.
 
 ## Install the browser extension
 
