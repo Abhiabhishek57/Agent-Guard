@@ -1,0 +1,5 @@
+{
+  "name":"agentguard-local","private":true,"type":"module",
+  "scripts":{"start":"node server.js","test":"node --test checks.js"},
+  "dependencies":{"express":"^5.1.0","mongodb":"^6.17.0","react":"^19.1.0","react-dom":"^19.1.0","esbuild":"^0.25.5"}
+}
