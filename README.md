@@ -1,6 +1,20 @@
 # AgentGuard
 
-A working prototype for evaluating AI agent tool requests before sandbox execution.
+I wanted to see what happens between asking an AI agent to do something and letting it act. In AgentGuard, I can give the agent a task, inspect the tool it picks and see why the request was allowed, blocked or held for approval.
+
+## My contribution
+
+I chose Python for the policy checks and the MERN stack for the review console and audit history. I kept the model’s role narrow. It can propose a tool call and explain a decision, but only the Python rules decide what gets through.
+
+I also kept approval and execution separate. For example, if I ask the agent to send an email, I have to approve the request first. I can then run the simulation. No email leaves the app.
+
+[Run the Python + MERN version](./agentguard/README.md) · [Read the policy rules](./agentguard/policy.py) · [See the approval tests](./agentguard/checks.js)
+
+The nine automated tests cover the core rules, approval flow and a mocked model response. Live OpenAI calls, MongoDB persistence and the React build still need verification.
+
+## Original Cloudflare app and browser extension
+
+The instructions below cover the original version. The Python + MERN app runs separately.
 
 
 ## Install the browser extension
@@ -15,11 +29,11 @@ Open AgentGuard from the extensions menu and click **Evaluate request** to try t
 
 The extension evaluates submitted requests offline using the same policy as the Worker. Decisions and sanitized history stay in the browser profile. Approval enables a separate simulated execution. Actions performed independently by websites or agents are outside its scope.
 
-## Current implementation
+## Cloudflare implementation
 
 This version implements deterministic policy decisions on the server, an approval queue, sandbox tool execution, and persistent request/audit records. The web console includes a request editor, sample scenarios, decision explanations, searchable activity, and JSON export.
 
-This is a newly built prototype based on the earlier AgentGuard design. It uses JavaScript and Cloudflare Workers with D1 storage. The earlier Python, OpenAI API and Supabase architecture was a design discussion; those integrations are not implemented in this version.
+The Cloudflare app uses JavaScript, Workers and D1 storage. It runs independently of the Python policy engine.
 
 ## Try it
 
@@ -84,6 +98,6 @@ Build output is `dist/server/index.js`. The build embeds `ui.html` and the polic
 
 Action endpoints accept an empty JSON object and do not accept changed tool arguments. Hosted API requests require signed-in identity. Write requests also require the same Origin as the application.
 
-## Deferred work
+## Cloudflare limitations
 
 Broader security review, real agent/MCP integration, external tool connectors and AI-provider integration are not included. There are no benchmark, coverage or production-readiness claims. The approvals queue and pending count cover all pending requests for the signed-in owner. The other dashboard counts reflect the latest 250 loaded requests.
